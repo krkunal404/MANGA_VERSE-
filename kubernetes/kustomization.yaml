@@ -1,0 +1,23 @@
+# Apply everything (except the Secret and the optional Ingress) with:
+#   kubectl apply -k kubernetes/
+#
+# The "images" block rewrites the placeholder image names in the Deployments.
+# Edit newName/newTag here for the first deploy; afterwards Jenkins updates
+# the running Deployments with "kubectl set image" on every build.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - 00-namespace.yaml
+  - configmap.yaml
+  - mongo.yaml
+  - backend.yaml
+  - frontend.yaml
+
+images:
+  - name: DOCKERHUB_USERNAME/mangaverse-backend
+    newName: mangaverse-backend # local image from "docker compose build" (Docker Desktop K8s sees local images); use <you>/mangaverse-backend for Docker Hub
+    newTag: local
+  - name: DOCKERHUB_USERNAME/mangaverse-frontend
+    newName: mangaverse-frontend
+    newTag: local

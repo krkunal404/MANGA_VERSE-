@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: mangaverse
+  labels:
+    app: backend
+    app.kubernetes.io/part-of: mangaverse
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5 # keep old ReplicaSets so "kubectl rollout undo" works
+  selector:
+    matchLabels:
+      app: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # never drop below 2 ready pods during an update
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: backend
+        app.kubernetes.io/part-of: mangaverse
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the "node" user in node:22-alpine
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: backend
+          # The tag is replaced by kustomization.yaml (initial deploy) and by
+          # Jenkins ("kubectl set image") on every pipeline run.
+          image: DOCKERHUB_USERNAME/mangaverse-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: mangaverse-config
+          env:
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef: { name: mangaverse-secrets, key: MONGO_URI }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          # Ready = can serve traffic (DB connected). Not ready pods get no traffic.
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          # Live = process is responsive. Failing this restarts the container.
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: mangaverse
+  labels:
+    app: backend
+    app.kubernetes.io/part-of: mangaverse
+spec:
+  type: ClusterIP # internal only; the public entry point is the frontend
+  selector:
+    app: backend
+  ports:
+    - name: http # the ServiceMonitor scrapes this named port
+      port: 5000
+      targetPort: http

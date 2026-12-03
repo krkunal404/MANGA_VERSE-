@@ -1,0 +1,25 @@
+# OPTIONAL: nicer URL http://mangaverse.local instead of a NodePort.
+# Requires the ingress-nginx controller and a hosts-file entry
+# "127.0.0.1 mangaverse.local". See docs/KUBERNETES.md section 5.
+# Not included in kustomization.yaml; apply separately:
+#   kubectl apply -f kubernetes/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mangaverse
+  namespace: mangaverse
+  labels:
+    app.kubernetes.io/part-of: mangaverse
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: mangaverse.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

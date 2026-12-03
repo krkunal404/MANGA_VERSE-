@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: mangaverse
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: mangaverse
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: frontend
+        app.kubernetes.io/part-of: mangaverse
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101 # nginx user in nginx-unprivileged
+      containers:
+        - name: frontend
+          image: DOCKERHUB_USERNAME/mangaverse-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BACKEND_URL
+              valueFrom:
+                configMapKeyRef: { name: mangaverse-config, key: BACKEND_URL }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: mangaverse
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: mangaverse
+spec:
+  type: NodePort # use "kubectl -n mangaverse port-forward svc/frontend 8090:80" on Docker Desktop
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080

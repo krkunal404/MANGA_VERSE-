@@ -1,0 +1,15 @@
+# Non-secret configuration only. Passwords/URIs with credentials go in the
+# "mangaverse-secrets" Secret (see secret.example.yaml), never here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mangaverse-config
+  namespace: mangaverse
+  labels:
+    app.kubernetes.io/part-of: mangaverse
+data:
+  NODE_ENV: "production"
+  PORT: "5000"
+  SEED_ON_START: "true"
+  # Frontend Nginx forwards /api/* here (cluster-internal DNS name of the backend Service)
+  BACKEND_URL: "http://backend.mangaverse.svc.cluster.local:5000"
