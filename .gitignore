@@ -1,0 +1,60 @@
+# Patterns without a leading "/" apply in EVERY folder
+# (root, backend/, frontend/, jenkins/, ...).
+
+# ---------- dependencies, builds, caches ----------
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# ---------- secrets: never commit these ----------
+# environment files (real values); the *.example templates are allowed
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+
+# private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# cluster access
+*.kubeconfig
+kubeconfig*
+.kube/
+
+# Kubernetes / Grafana secrets created locally (examples stay tracked)
+kubernetes/*secret*.yaml
+kubernetes/*secret*.yml
+!kubernetes/secret.example.yaml
+monitoring/k8s/*secret*.yaml
+
+# tokens for package registries and Docker
+.npmrc
+.yarnrc.yml
+.docker/config.json
+
+# generic credential / secret files
+*credentials*.json
+*service-account*.json
+*.secret
+secrets/
+
+# ---------- logs & OS/editor files ----------
+npm-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
