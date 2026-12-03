@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: MangaVerse
+    folder: MangaVerse
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

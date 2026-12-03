@@ -1,0 +1,29 @@
+groups:
+  - name: mangaverse
+    rules:
+      - alert: MangaVerseBackendDown
+        expr: up{job="mangaverse-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: MangaVerse backend is not responding to Prometheus scrapes
+
+      - alert: MangaVerseHighErrorRate
+        expr: |
+          sum(rate(mangaverse_http_requests_total{status_code=~"5.."}[5m]))
+            / clamp_min(sum(rate(mangaverse_http_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5% of API requests are failing with 5xx errors
+
+      - alert: MangaVerseSlowResponses
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(mangaverse_http_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 95th percentile API latency is above 500ms

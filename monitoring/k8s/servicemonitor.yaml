@@ -1,0 +1,19 @@
+# Tells the Prometheus Operator to scrape every pod behind the "backend"
+# Service on its "http" port at /metrics, every 15s.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: mangaverse-backend
+  namespace: mangaverse
+  labels:
+    app: backend
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  namespaceSelector:
+    matchNames: [mangaverse]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

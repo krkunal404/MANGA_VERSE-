@@ -1,0 +1,18 @@
+# Prometheus config for the Docker Compose stack (--profile monitoring).
+# In Kubernetes, scraping is configured by monitoring/k8s/servicemonitor.yaml instead.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alert-rules.yml
+
+scrape_configs:
+  - job_name: mangaverse-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:5000"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
