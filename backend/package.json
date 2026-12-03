@@ -1,0 +1,33 @@
+{
+  "name": "mangaverse-backend",
+  "version": "1.0.0",
+  "description": "MangaVerse REST API (Express + MongoDB + Prometheus metrics)",
+  "main": "src/server.js",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "seed": "node --env-file-if-exists=.env src/seed/seed.js",
+    "seed:reset": "node --env-file-if-exists=.env src/seed/seed.js --reset",
+    "test": "jest --runInBand",
+    "lint": "node --check src/server.js && node --check src/app.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.0",
+    "prom-client": "^15.1.3"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "mongodb-memory-server": "^10.1.2",
+    "supertest": "^7.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 60000
+  }
+}

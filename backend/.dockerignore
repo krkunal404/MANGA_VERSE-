@@ -1,0 +1,19 @@
+node_modules
+npm-debug.log*
+coverage
+tests
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+.git
+# secrets must never be copied into an image
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+*credentials*.json
+*.kubeconfig
