@@ -1,0 +1,124 @@
+# MangaVerse local stack.
+#   docker compose up -d --build                         -> app (mongo + backend + frontend)
+#   docker compose --profile monitoring up -d --build    -> app + Prometheus + Grafana
+#   docker compose --profile cicd up -d --build          -> Jenkins (http://localhost:8081)
+#   docker compose --profile monitoring --profile cicd up -d --build   -> everything
+# Values like ${MONGO_ROOT_PASSWORD} come from the .env file next to this file
+# (copy .env.example to .env first). The :? syntax stops with an error if unset.
+
+name: mangaverse
+
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo-data:/data/db # named volume: data survives "docker compose down"
+    ports:
+      - "127.0.0.1:27017:27017" # only reachable from this machine (for npm run dev)
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [mangaverse]
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: compose-local
+    image: mangaverse-backend:local
+    restart: unless-stopped
+    environment:
+      PORT: 5000
+      NODE_ENV: production
+      SEED_ON_START: "true"
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/mangaverse?authSource=admin
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "5000:5000" # direct API access for testing: http://localhost:5000/api/health
+    networks: [mangaverse]
+
+  frontend:
+    build: ./frontend
+    image: mangaverse-frontend:local
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:5000
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:8080" # the website: http://localhost:8080
+    networks: [mangaverse]
+
+  # ---------- optional monitoring (profile: monitoring) ----------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks: [mangaverse]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+    networks: [mangaverse]
+
+  # ---------- CI/CD (profile: cicd) ----------
+  # Pre-configured Jenkins: no setup wizard, admin login from .env, and the
+  # "mangaverse" pipeline job created automatically (jenkins/casc.yaml).
+  #   docker compose --profile cicd up -d --build   ->  http://localhost:8081
+  # SECURITY NOTE (local learning setup only): the Docker socket gives Jenkins
+  # full control of Docker Desktop, and ~/.kube gives it cluster-admin access to
+  # your local Kubernetes. Fine on your own laptop, not on a shared server.
+  jenkins:
+    build: ./jenkins
+    image: mangaverse-jenkins:local
+    profiles: [cicd]
+    restart: unless-stopped
+    user: root # needed to use Docker Desktop's socket
+    environment:
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD in .env}
+      KUBE_CONTEXT: docker-desktop
+    ports:
+      - "8081:8080" # Jenkins UI (8080 is the MangaVerse site)
+    volumes:
+      - jenkins-home:/var/jenkins_home # jobs, build history, npm cache
+      - /var/run/docker.sock:/var/run/docker.sock # build images with Docker Desktop
+      - ./:/project:ro # the pipeline builds this folder's Git repository (read-only)
+      - ~/.kube:/kube-host:ro # read once at startup to create the cluster kubeconfig
+
+volumes:
+  jenkins-home:
+  mongo-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  mangaverse:
